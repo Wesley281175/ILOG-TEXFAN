@@ -1,34 +1,37 @@
-"use client";"use client";
+"use client";
 
-// 👇 Importações unificadas do React
-import React, { ButtonHTMLAttributes, useEffect } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { AlertCircle } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple, FaGithub } from "react-icons/fa";
 import { MdBolt } from "react-icons/md";
-import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
-// Form validation schemas
-const signUpFormSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+const signUpSchema = z.object({
+  name: z.string().trim().min(2, "Informe seu nome (mínimo 2 caracteres)."),
+  email: z.string().trim().email("Informe um e-mail válido."),
+  password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres."),
 });
 
-const signInFormSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+const signInSchema = z.object({
+  email: z.string().trim().email("Informe um e-mail válido."),
+  password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres."),
 });
 
-type SignUpFormData = z.infer<typeof signUpFormSchema>;
-type SignInFormData = z.infer<typeof signInFormSchema>;
+type SignUpFormData = z.infer<typeof signUpSchema>;
+type SignInFormData = z.infer<typeof signInSchema>;
 
-// Base props shared by both sign-in and sign-up
+type AuthButtons = {
+  google?: { enable?: boolean; onGoogleClickedButton?: () => void };
+  gitHub?: { enable?: boolean; onGitHubClickedButton?: () => void };
+  apple?: { enable?: boolean; onAppleClickedButton?: () => void };
+};
+
 type BaseAuthFormProps = {
   className?: string;
   buttonElement?: {
@@ -42,532 +45,248 @@ type BaseAuthFormProps = {
     signUpFooterLink?: string;
   };
   showTermsAgrement?: boolean;
-  authButtons?: {
-    google?: { enable?: boolean; onGoogleClickedButton?: () => void };
-    gitHub?: { enable?: boolean; onGitHubClickedButton?: () => void };
-    apple?: { enable?: boolean; onAppleClickedButton?: () => void };
-  };
+  authButtons?: AuthButtons;
   appName?: string;
-  // 👇 Corrigido na versão anterior
-  iconApp?: React.ReactNode; 
-  email?: string;
-  password?: string;
-  onEmailChange?: (email: string) => void;
-  onPasswordChange?: (password: string) => void;
+  iconApp?: ReactNode;
+  formError?: string;
+  formNotice?: string;
+  isSubmitting?: boolean;
 };
 
-// Sign-up specific props (includes name)
 type SignUpFormProps = BaseAuthFormProps & {
   authForm: "signUp";
-  name?: string;
-  onNameChange?: (name: string) => void;
-  onSubmit?: (values: SignUpFormData) => void;
+  onSubmit?: (values: SignUpFormData) => void | Promise<void>;
 };
 
-// Sign-in specific props (excludes name)
 type SignInFormProps = BaseAuthFormProps & {
   authForm: "signIn";
-  onSubmit?: (values: SignInFormData) => void;
+  onSubmit?: (values: SignInFormData) => void | Promise<void>;
 };
 
-// Union type for the component props
 type AuthFormProps = SignUpFormProps | SignInFormProps;
 
-// Component overloads for better type inference
-// 👇 Corrigido para React.JSX.Element
-function AuthForm(props: SignUpFormProps): React.JSX.Element;
-function AuthForm(props: SignInFormProps): React.JSX.Element;
-function AuthForm(props: AuthFormProps): React.JSX.Element {
-  const { authForm } = props;
-
-  const name =
-    authForm === "signUp" ? (props as SignUpFormProps).name : undefined;
-  const onNameChange =
-    authForm === "signUp" ? (props as SignUpFormProps).onNameChange : undefined;
-
-  if (authForm === "signUp") {
-    return (
-      <SignUpForm
-        {...(props as SignUpFormProps)}
-        name={name}
-        onNameChange={onNameChange}
-      />
-    );
-  } else {
-    return <SignInForm {...(props as SignInFormProps)} />;
-  }
+export function AuthForm(props: AuthFormProps): React.JSX.Element {
+  if (props.authForm === "signUp") return <SignUpForm {...props} />;
+  return <SignInForm {...props} />;
 }
 
-// Sign Up Form Component
+function FormShell({
+  children,
+  appName,
+  iconApp,
+  className,
+  formError,
+  formNotice,
+  heading,
+}: {
+  children: ReactNode;
+  appName: string;
+  iconApp: ReactNode;
+  className: string;
+  formError?: string;
+  formNotice?: string;
+  heading: string;
+}): React.JSX.Element {
+  return (
+    <section
+      className={`max-w-lg w-full space-y-8 border bg-white p-8 shadow-md dark:bg-neutral-900 sm:rounded-2xl ${className}`}
+    >
+      <div className="text-center">
+        <Link href="/" className="inline-flex items-center justify-center gap-2">
+          <span className="flex items-center justify-center text-primary">{iconApp}</span>
+          <span className="text-xl font-medium">{appName}</span>
+        </Link>
+        <h1 className="mt-8 text-3xl font-semibold">{heading}</h1>
+      </div>
+      {formError && (
+        <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          {formError}
+        </p>
+      )}
+      {formNotice && (
+        <p role="status" className="rounded-md bg-green-50 p-3 text-sm text-green-800">
+          {formNotice}
+        </p>
+      )}
+      {children}
+    </section>
+  );
+}
+
+function SocialButtons({ buttons, disabled }: { buttons?: AuthButtons; disabled: boolean }): React.JSX.Element | null {
+  const providers = [
+    { key: "google", enabled: buttons?.google?.enable ?? false, label: "Google", icon: <FcGoogle className="h-5 w-5" />, onClick: buttons?.google?.onGoogleClickedButton },
+    { key: "gitHub", enabled: buttons?.gitHub?.enable ?? false, label: "GitHub", icon: <FaGithub className="h-5 w-5" />, onClick: buttons?.gitHub?.onGitHubClickedButton },
+    { key: "apple", enabled: buttons?.apple?.enable ?? false, label: "Apple", icon: <FaApple className="h-5 w-5" />, onClick: buttons?.apple?.onAppleClickedButton },
+  ].filter((provider) => provider.enabled && provider.onClick);
+
+  if (providers.length === 0) return null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        ou continue com
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div className="flex justify-center gap-3">
+        {providers.map((provider) => (
+          <Button
+            key={provider.key}
+            type="button"
+            variant="outline"
+            aria-label={`Continuar com ${provider.label}`}
+            disabled={disabled}
+            onClick={provider.onClick}
+          >
+            {provider.icon}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Terms({
+  enabled,
+  appName,
+  urls,
+}: {
+  enabled: boolean;
+  appName: string;
+  urls?: BaseAuthFormProps["urls"];
+}): React.JSX.Element | null {
+  if (!enabled) return null;
+  return (
+    <p className="text-center text-xs text-gray-500">
+      Ao continuar, você concorda com os{" "}
+      <a href={urls?.termsOfService || "#"} className="underline">Termos de Serviço</a>{" "}
+      e a{" "}
+      <a href={urls?.privacyOfPolicy || "#"} className="underline">Política de Privacidade</a>{" "}
+      de {appName}.
+    </p>
+  );
+}
+
 function SignUpForm({
-  buttonElement = { text: "Create Account" },
-  urls = {
-    privacyOfPolicy: "",
-    signInFooterLink: "",
-    signUpFooterLink: "",
-    termsOfService: "",
-  },
-  showTermsAgrement = true,
+  buttonElement,
+  urls,
+  showTermsAgrement = false,
   className = "",
-  email = "",
-  iconApp = <MdBolt className="text-primary text-2xl" />,
-  appName = "Bolt Stack",
-  password = "",
-  name = "",
-  onEmailChange,
-  onPasswordChange,
-  onNameChange,
-  onSubmit,
   authButtons,
-}: SignUpFormProps) {
-  const {
-    handleSubmit,
-    setValue,
-    watch,
-    clearErrors,
-    formState: { errors },
-  } = useForm<SignUpFormData>({
-    resolver: zodResolver(signUpFormSchema),
+  appName = "ILOG TEXFAN",
+  iconApp = <MdBolt className="text-2xl" />,
+  formError,
+  formNotice,
+  isSubmitting = false,
+  onSubmit,
+}: SignUpFormProps): React.JSX.Element {
+  const { register, handleSubmit, formState: { errors } } = useForm<SignUpFormData>({
+    resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
 
-  const {
-    enable: enableGoogle = true,
-    onGoogleClickedButton: handleGoogleClick = () => {
-      console.log("google clicked");
-    },
-  } = authButtons?.google || {};
-
-  const {
-    enable: gitHubEnable = true,
-    onGitHubClickedButton: handleGitHubBtn = () => {
-      console.log("git hub clicked");
-    },
-  } = authButtons?.gitHub || {};
-
-  const {
-    enable: appleEnable = true,
-    onAppleClickedButton: handleAppleBtn = () => {
-      console.log("apple clicked");
-    },
-  } = authButtons?.apple || {};
-
-  const showAuthButtons = enableGoogle || gitHubEnable || appleEnable;
-
-  useEffect(() => {
-    setValue("email", email);
-  }, [email, setValue]);
-
-  useEffect(() => {
-    setValue("password", password);
-  }, [password, setValue]);
-
-  useEffect(() => {
-    setValue("name", name);
-  }, [name, setValue]);
-
-  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setValue("email", value);
-    clearErrors("email");
-    onEmailChange?.(value);
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    clearErrors("password");
-    setValue("password", value);
-    onPasswordChange?.(value);
-  };
-
-  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setValue("name", value);
-    clearErrors("name");
-    onNameChange?.(value);
-  };
-
-  const handleFormSubmit = handleSubmit((values) => {
-    onSubmit?.(values);
-  });
-
   return (
-    <div
-      className={`max-w-lg w-full dark:bg-neutral-900 space-y-8 max-sm:border-none border max-sm:rounded-none shadow-md max-sm:w-full bg-white p-10 rounded-2xl ${className}`}
+    <FormShell
+      appName={appName}
+      iconApp={iconApp}
+      className={className}
+      formError={formError}
+      formNotice={formNotice}
+      heading="Criar conta"
     >
-      <div className="text-center">
-        <Link href={"/"}>
-          <div className="flex items-center justify-center">
-            <div className="bg-inherit text-white rounded-md flex items-center justify-center">
-              {iconApp}
-            </div>
-            <h1 className="text-xl font-medium">{appName}</h1>
-          </div>
-        </Link>
-
-        <div className="flex flex-col mt-8">
-          <p className="text-4xl font-semibold">Create</p>
-          <p className="text-4xl font-semibold">Account</p>
-        </div>
-      </div>
-
-      <div className="pt-3">
-        <form onSubmit={handleFormSubmit} className="space-y-3 w-[80%] mx-auto">
-          <div className="space-y-1">
-            <Input
-              placeholder="Full Name"
-              className="p-4 rounded-3xl h-10 w-full"
-              value={watch("name")}
-              onChange={handleNameChange}
-            />
-            {errors.name && (
-              <span className="flex items-center gap-1 pt-1 mx-3 text-xs text-destructive mt-1">
-                <AlertCircle className="h-3 w-3" />
-                {errors.name.message}
-              </span>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <Input
-              placeholder="Email Address"
-              className="p-4 rounded-3xl h-10 w-full"
-              value={watch("email")}
-              onChange={handleEmailChange}
-            />
-            {errors.email && (
-              <span className="flex items-center gap-1 pt-1 mx-3 text-xs text-destructive mt-1">
-                <AlertCircle className="h-3 w-3" />
-                {errors.email.message}
-              </span>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <Input
-              value={watch("password")}
-              type="password"
-              placeholder="Enter your password"
-              className="w-full p-4 rounded-3xl h-10"
-              onChange={handlePasswordChange}
-            />
-            {errors.password && (
-              <span className="flex items-center gap-1 pt-1 mx-3 text-xs text-destructive mt-1">
-                <AlertCircle className="h-3 w-3" />
-                {errors.password.message}
-              </span>
-            )}
-          </div>
-
-          <Button
-            {...buttonElement.attributes}
-            type="submit"
-            className="w-full h-10 rounded-3xl"
-          >
-            {buttonElement?.text}
-          </Button>
-        </form>
-      </div>
-
-      {showAuthButtons && (
+      <form onSubmit={handleSubmit(async (values) => onSubmit?.(values))} className="mx-auto w-[90%] space-y-3">
         <div>
-          <div className="relative">
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white dark:bg-inherit px-2 text-muted-foreground">
-                or sign up with
-              </span>
-            </div>
-          </div>
-
-          <div className="flex w-full justify-center pt-4">
-            <div className="flex gap-4">
-              {enableGoogle && (
-                <Button
-                  onClick={handleGoogleClick}
-                  variant="outline"
-                  className="w-[1/2]"
-                >
-                  <FcGoogle className="h-10 w-10" />
-                </Button>
-              )}
-
-              {gitHubEnable && (
-                <Button
-                  onClick={handleGitHubBtn}
-                  variant="outline"
-                  className="w-[1/2]"
-                >
-                  <FaGithub className="h-4 w-4" />
-                </Button>
-              )}
-
-              {appleEnable && (
-                <Button
-                  onClick={handleAppleBtn}
-                  variant="outline"
-                  className="w-[1/2]"
-                >
-                  <FaApple className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          </div>
+          <Input {...register("name")} autoComplete="name" required placeholder="Nome completo" />
+          {errors.name && <FieldError>{errors.name.message}</FieldError>}
         </div>
-      )}
-
-      {showTermsAgrement && (
-        <p className="text-xs text-center text-gray-500">
-          By creating an account you agree to {appName}'s{" "}
-          <a
-            href={urls.termsOfService}
-            className="underline cursor-pointer select-none"
-          >
-            Terms of Service
-          </a>{" "}
-          and{" "}
-          <a
-            href={urls.privacyOfPolicy}
-            className="underline cursor-pointer select-none"
-          >
-            Privacy Policy
-          </a>
-          .
-        </p>
-      )}
-
-      <p className="text-[12px] text-center text-gray-600">
-        Already have an account?{" "}
-        <a
-          href={urls.signInFooterLink}
-          className="font-medium text-primary hover:underline select-none cursor-pointer"
+        <div>
+          <Input {...register("email")} type="email" autoComplete="email" required placeholder="E-mail" />
+          {errors.email && <FieldError>{errors.email.message}</FieldError>}
+        </div>
+        <div>
+          <Input {...register("password")} type="password" autoComplete="new-password" minLength={8} required placeholder="Senha (mínimo 8 caracteres)" />
+          {errors.password && <FieldError>{errors.password.message}</FieldError>}
+        </div>
+        <Button
+          {...buttonElement?.attributes}
+          type="submit"
+          disabled={isSubmitting || Boolean(buttonElement?.attributes?.disabled)}
+          className="h-10 w-full rounded-3xl"
         >
-          Log in
-        </a>
+          {isSubmitting ? "Criando conta…" : buttonElement?.text ?? "Criar conta"}
+        </Button>
+      </form>
+      <SocialButtons buttons={authButtons} disabled={isSubmitting} />
+      <Terms enabled={showTermsAgrement} appName={appName} urls={urls} />
+      <p className="text-center text-xs text-gray-600">
+        Já tem uma conta?{" "}
+        <Link href={urls?.signInFooterLink || "/login"} className="font-medium text-primary hover:underline">Entrar</Link>
       </p>
-    </div>
+    </FormShell>
   );
 }
 
-// Sign In Form Component
 function SignInForm({
-  buttonElement = { text: "Access account" },
-  urls = {
-    privacyOfPolicy: "",
-    signInFooterLink: "",
-    signUpFooterLink: "",
-    termsOfService: "",
-  },
-  showTermsAgrement = true,
+  buttonElement,
+  urls,
+  showTermsAgrement = false,
   className = "",
-  email = "",
-  iconApp = <MdBolt className="text-primary text-2xl" />,
-  appName = "Bolt Stack",
-  password = "",
-  onEmailChange,
-  onPasswordChange,
-  onSubmit,
   authButtons,
-}: SignInFormProps) {
-  const {
-    handleSubmit,
-    setValue,
-    watch,
-    clearErrors,
-    formState: { errors },
-  } = useForm<SignInFormData>({
-    resolver: zodResolver(signInFormSchema),
+  appName = "ILOG TEXFAN",
+  iconApp = <MdBolt className="text-2xl" />,
+  formError,
+  formNotice,
+  isSubmitting = false,
+  onSubmit,
+}: SignInFormProps): React.JSX.Element {
+  const { register, handleSubmit, formState: { errors } } = useForm<SignInFormData>({
+    resolver: zodResolver(signInSchema),
     defaultValues: { email: "", password: "" },
   });
 
-  const {
-    enable: enableGoogle = true,
-    onGoogleClickedButton: handleGoogleClick = () => {
-      console.log("google clicked");
-    },
-  } = authButtons?.google || {};
-
-  const {
-    enable: gitHubEnable = true,
-    onGitHubClickedButton: handleGitHubBtn = () => {
-      console.log("git hub clicked");
-    },
-  } = authButtons?.gitHub || {};
-
-  const {
-    enable: appleEnable = true,
-    onAppleClickedButton: handleAppleBtn = () => {
-      console.log("apple clicked");
-    },
-  } = authButtons?.apple || {};
-
-  const showAuthButtons = enableGoogle || gitHubEnable || appleEnable;
-
-  useEffect(() => {
-    setValue("email", email);
-  }, [email, setValue]);
-
-  useEffect(() => {
-    setValue("password", password);
-  }, [password, setValue]);
-
-  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setValue("email", value);
-    clearErrors("email");
-    onEmailChange?.(value);
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    clearErrors("password");
-    setValue("password", value);
-    onPasswordChange?.(value);
-  };
-
-  const handleFormSubmit = handleSubmit((values) => {
-    onSubmit?.(values);
-  });
-
   return (
-    <div
-      className={`max-w-lg w-full dark:bg-neutral-900 space-y-8 max-sm:border-none border max-sm:rounded-none shadow-md max-sm:w-full bg-white p-10 rounded-2xl ${className}`}
+    <FormShell
+      appName={appName}
+      iconApp={iconApp}
+      className={className}
+      formError={formError}
+      formNotice={formNotice}
+      heading="Bem-vindo de volta"
     >
-      <div className="text-center">
-        <Link href={"/"}>
-          <div className="flex items-center justify-center">
-            <div className="bg-inherit text-white rounded-md flex items-center justify-center">
-              {iconApp}
-            </div>
-            <h1 className="text-xl font-medium">{appName}</h1>
-          </div>
-        </Link>
-
-        <div className="flex flex-col mt-8">
-          <p className="text-4xl font-semibold">Welcome</p>
-          <p className="text-4xl font-semibold">Back</p>
-        </div>
-      </div>
-
-      <div className="pt-3">
-        <form onSubmit={handleFormSubmit} className="space-y-3 w-[80%] mx-auto">
-          <div className="space-y-1">
-            <Input
-              placeholder="Email Address"
-              className="p-4 rounded-3xl h-10 w-full"
-              value={watch("email")}
-              onChange={handleEmailChange}
-            />
-            {errors.email && (
-              <span className="flex items-center gap-1 pt-1 mx-3 text-xs text-destructive mt-1">
-                <AlertCircle className="h-3 w-3" />
-                {errors.email.message}
-              </span>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <Input
-              value={watch("password")}
-              type="password"
-              placeholder="Enter your password"
-              className="w-full p-4 rounded-3xl h-10"
-              onChange={handlePasswordChange}
-            />
-            {errors.password && (
-              <span className="flex items-center gap-1 pt-1 mx-3 text-xs text-destructive mt-1">
-                <AlertCircle className="h-3 w-3" />
-                {errors.password.message}
-              </span>
-            )}
-          </div>
-
-          <Button
-            {...buttonElement.attributes}
-            type="submit"
-            className="w-full h-10 rounded-3xl"
-          >
-            {buttonElement?.text}
-          </Button>
-        </form>
-      </div>
-
-      {showAuthButtons && (
+      <form onSubmit={handleSubmit(async (values) => onSubmit?.(values))} className="mx-auto w-[90%] space-y-3">
         <div>
-          <div className="relative">
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white dark:bg-inherit px-2 text-muted-foreground">
-                or continue with
-              </span>
-            </div>
-          </div>
-
-          <div className="flex w-full justify-center pt-4">
-            <div className="flex gap-4">
-              {enableGoogle && (
-                <Button
-                  onClick={handleGoogleClick}
-                  variant="outline"
-                  className="w-[1/2]"
-                >
-                  <FcGoogle className="h-10 w-10" />
-                </Button>
-              )}
-
-              {gitHubEnable && (
-                <Button
-                  onClick={handleGitHubBtn}
-                  variant="outline"
-                  className="w-[1/2]"
-                >
-                  <FaGithub className="h-4 w-4" />
-                </Button>
-              )}
-
-              {appleEnable && (
-                <Button
-                  onClick={handleAppleBtn}
-                  variant="outline"
-                  className="w-[1/2]"
-                >
-                  <FaApple className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          </div>
+          <Input {...register("email")} type="email" autoComplete="email" required placeholder="E-mail" />
+          {errors.email && <FieldError>{errors.email.message}</FieldError>}
         </div>
-      )}
-
-      {showTermsAgrement && (
-        <p className="text-xs text-center text-gray-500">
-          By signing in to an account you agree to {appName}'s{" "}
-          <a
-            href={urls.termsOfService}
-            className="underline cursor-pointer select-none"
-          >
-            Terms of Service
-          </a>{" "}
-          and{" "}
-          <a
-            href={urls.privacyOfPolicy}
-            className="underline cursor-pointer select-none"
-          >
-            Privacy Policy
-          </a>
-          .
-        </p>
-      )}
-
-      <p className="text-[12px] text-center text-gray-600">
-        Don't have an account?{" "}
-        <a
-          href={urls.signUpFooterLink}
-          className="font-medium text-primary hover:underline select-none cursor-pointer"
+        <div>
+          <Input {...register("password")} type="password" autoComplete="current-password" minLength={8} required placeholder="Senha" />
+          {errors.password && <FieldError>{errors.password.message}</FieldError>}
+        </div>
+        <Button
+          {...buttonElement?.attributes}
+          type="submit"
+          disabled={isSubmitting || Boolean(buttonElement?.attributes?.disabled)}
+          className="h-10 w-full rounded-3xl"
         >
-          Sign up
-        </a>
+          {isSubmitting ? "Entrando…" : buttonElement?.text ?? "Entrar"}
+        </Button>
+      </form>
+      <SocialButtons buttons={authButtons} disabled={isSubmitting} />
+      <Terms enabled={showTermsAgrement} appName={appName} urls={urls} />
+      <p className="text-center text-xs text-gray-600">
+        Ainda não tem uma conta?{" "}
+        <Link href={urls?.signUpFooterLink || "/register"} className="font-medium text-primary hover:underline">Criar conta</Link>
       </p>
-    </div>
+    </FormShell>
   );
 }
 
-export { AuthForm };
+function FieldError({ children }: { children?: ReactNode }): React.JSX.Element {
+  return (
+    <span className="mt-1 flex items-center gap-1 px-3 text-xs text-destructive">
+      <AlertCircle className="h-3 w-3" />
+      {children}
+    </span>
+  );
+}

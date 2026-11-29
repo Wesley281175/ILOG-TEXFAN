@@ -1,32 +1,65 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { safeRedirectPath } from "@/lib/supabase/redirect";
 
-export async function proxy(req: NextRequest) {
-  const token = await getToken({ req });
-  const { pathname } = req.nextUrl;
+const PUBLIC_PAGES = new Set(["/", "/login", "/register"]);
 
-  // Public pages that do NOT require login
-  const publicPages = ["/", "/login", "/register"];
+function redirectWithCookies(url: URL, source: NextResponse) {
+  const redirectResponse = NextResponse.redirect(url);
+  source.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
+  return redirectResponse;
+}
 
-  // If route is public, allow access
-  if (publicPages.includes(pathname)) {
-    if (token && (pathname === "/login" || pathname === "/register")) {
-      // logged in user trying to access auth page → redirect home
-      return NextResponse.redirect(new URL("/", req.url));
-    }
-    return NextResponse.next();
-  }
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  let response = NextResponse.next({ request });
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // Otherwise, route is protected
-  if (!token) {
-    const loginUrl = new URL("/login", req.url);
-    // Use pathname + search instead of full URL
-    loginUrl.searchParams.set("callbackUrl", pathname + req.nextUrl.search);
+  if (!supabaseUrl || !supabaseAnonKey) {
+    if (PUBLIC_PAGES.has(pathname)) return response;
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("authError", "configuration");
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        response = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (user && (pathname === "/login" || pathname === "/register")) {
+    const destination = safeRedirectPath(
+      request.nextUrl.searchParams.get("callbackUrl"),
+      "/dashboard"
+    );
+    return redirectWithCookies(new URL(destination, request.url), response);
+  }
+
+  if (!user && !PUBLIC_PAGES.has(pathname)) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set(
+      "callbackUrl",
+      `${pathname}${request.nextUrl.search}`
+    );
+    return redirectWithCookies(loginUrl, response);
+  }
+
+  return response;
 }
 
 export const config = {

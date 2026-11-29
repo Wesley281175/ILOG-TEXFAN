@@ -1,21 +1,15 @@
 "use client";
 
-import { signOut } from "next-auth/react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useSupabaseAuth } from "./sesssionProviders";
 
 const Header = () => {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-  const user = session?.user;
+  const { user, client, loading } = useSupabaseAuth();
 
   const handleLogout = async () => {
-    await signOut({
-      redirect: false,
-    });
-    // Force a hard redirect to clear all session state
-    window.location.href = "/login?signout=true";
+    if (!client) return;
+    const { error } = await client.auth.signOut();
+    if (!error) window.location.href = "/login?signout=true";
   };
 
   return (
@@ -23,7 +17,7 @@ const Header = () => {
       <nav className="h-full flex justify-between container items-center">
         <div>
           <Link href="/" className="text-ct-dark-600 text-2xl font-semibold">
-            CodevoWeb
+            ILOG TEXFAN
           </Link>
         </div>
         <ul className="flex items-center space-x-4">
@@ -32,28 +26,30 @@ const Header = () => {
               Home
             </Link>
           </li>
-          {!user && (
-            <>
-              <li>
-                <Link href="/register" className="text-ct-dark-600">
-                  Register
-                </Link>
-              </li>
-            </>
+          {!loading && !user && (
+            <li>
+              <Link href="/register" className="text-ct-dark-600">
+                Criar conta
+              </Link>
+            </li>
           )}
           {user ? (
             <>
               <li className="ml-4">
-                <Link href="/dashboard">Dashboard</Link>
+                <Link href="/dashboard">Painel</Link>
               </li>
               <li className="ml-4">
-                <button onClick={handleLogout}>Logout</button>
+                <button type="button" onClick={handleLogout}>
+                  Sair
+                </button>
               </li>
             </>
           ) : (
-            <li className="ml-4">
-              <Link href="/login">Login</Link>
-            </li>
+            !loading && (
+              <li className="ml-4">
+                <Link href="/login">Entrar</Link>
+              </li>
+            )
           )}
         </ul>
       </nav>

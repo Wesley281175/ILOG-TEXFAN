@@ -2,40 +2,32 @@
 
 import { NavBar2 } from "@/app/components/nav-bar";
 import { ModeToggle } from "@/app/dark-mode";
-import { useSession } from "next-auth/react";
+import { useSupabaseAuth } from "@/app/sesssionProviders";
 import { useRouter } from "next/navigation";
-import React from "react";
-// @ts-ignore
 import { LayoutDashboard } from "lucide-react";
 
 function NavBarHeader() {
-  const { data: session } = useSession();
+  const { user, loading } = useSupabaseAuth();
   const { push } = useRouter();
-  const user = session?.user;
+
   return (
     <div>
       <NavBar2
         isSticky={false}
         leftAddon={<ModeToggle />}
-        domain={{ name: "ILOG | Inteligência de Logística Integrada | TEXFAN", logo: <LayoutDashboard /> }}
+        domain={{
+          name: "ILOG | Inteligência de Logística Integrada | TEXFAN",
+          logo: <LayoutDashboard />,
+        }}
         authLinks={{
           register: {
-            isVisible: user ? false : true,
-            onClick: () => {
-              push("/register");
-            },
+            isVisible: !loading && !user,
+            onClick: () => push("/register"),
           },
-
           login: {
             variant: user ? "default" : "ghost",
-            text: user ? "Go to dashboard" : "Login",
-            onClick: () => {
-              if (user) {
-                push("/dashboard");
-              } else {
-                push("/login");
-              }
-            },
+            text: user ? "Abrir painel" : "Entrar",
+            onClick: () => push(user ? "/dashboard" : "/login"),
           },
         }}
       />
