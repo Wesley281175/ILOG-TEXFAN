@@ -47,7 +47,7 @@ type BaseAuthFormProps = {
     apple?: { enable?: boolean; onAppleClickedButton?: () => void };
   };
   appName?: string;
-  iconApp?: JSX.Element;
+  iconApp?: React.ReactNode;
   email?: string;
   password?: string;
   onEmailChange?: (email: string) => void;
