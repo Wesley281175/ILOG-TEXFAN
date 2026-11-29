@@ -1,0 +1,17 @@
+{
+  "name": "ILOG | Logística Integrada TEXFAN",
+  "short_name": "ILOG TEXFAN",
+  "description": "Operação de coletas e entregas da TEXFAN.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#123c35",
+  "icons": [{
+    "src": "/icons/ilog-mark.svg",
+    "sizes": "any",
+    "type": "image/svg+xml",
+    "purpose": "any maskable"
+  }]
+}
