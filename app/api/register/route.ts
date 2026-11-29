@@ -3,10 +3,15 @@ import { NextResponse } from 'next/server';
 import { createUserSchema } from '@/lib/user-schema';
 import { ZodError } from 'zod';
 import { users } from '@/database/schema';
-import { db } from '@/database';
+import { getDb } from '@/database'; // 👈 Mudamos para importar a função getDb
+
+// 👇 ESSA LINHA É CRUCIAL PARA O BUILD NÃO QUEBRAR
+export const dynamic = 'force-dynamic';
 
 type NewUser = typeof users.$inferInsert;
+
 const insertUser = async (user: NewUser) => {
+  const db = getDb(); // 👈 Pega a conexão apenas quando executar, não no build
   const result = await db.insert(users).values(user).returning();
   return result[0];
 };
@@ -31,6 +36,7 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.log(error);
+    
     if (error instanceof ZodError) {
       return NextResponse.json(
         {
@@ -42,7 +48,8 @@ export async function POST(req: Request) {
       );
     }
 
-    if (error.code === '23505') {
+    // Código de erro para violação de constraint unique (email duplicado)
+    if (error.code === '23505' || error.cause?.code === '23505') {
       return NextResponse.json(
         {
           status: 'fail',

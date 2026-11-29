@@ -1,5 +1,7 @@
-"use client";
+"use client";"use client";
 
+// 👇 Importações unificadas do React
+import React, { ButtonHTMLAttributes, useEffect } from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -8,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { AlertCircle } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple, FaGithub } from "react-icons/fa";
-import { ButtonHTMLAttributes, useEffect } from "react";
 import { MdBolt } from "react-icons/md";
 import Link from "next/link";
 
@@ -47,7 +48,8 @@ type BaseAuthFormProps = {
     apple?: { enable?: boolean; onAppleClickedButton?: () => void };
   };
   appName?: string;
-  iconApp?: React.ReactNode;
+  // 👇 Corrigido na versão anterior
+  iconApp?: React.ReactNode; 
   email?: string;
   password?: string;
   onEmailChange?: (email: string) => void;
@@ -72,9 +74,10 @@ type SignInFormProps = BaseAuthFormProps & {
 type AuthFormProps = SignUpFormProps | SignInFormProps;
 
 // Component overloads for better type inference
-function AuthForm(props: SignUpFormProps): JSX.Element;
-function AuthForm(props: SignInFormProps): JSX.Element;
-function AuthForm(props: AuthFormProps): JSX.Element {
+// 👇 Corrigido para React.JSX.Element
+function AuthForm(props: SignUpFormProps): React.JSX.Element;
+function AuthForm(props: SignInFormProps): React.JSX.Element;
+function AuthForm(props: AuthFormProps): React.JSX.Element {
   const { authForm } = props;
 
   const name =

@@ -359,9 +359,14 @@ export function NavBar2<T extends MenuItem>(navBar2Props: NavBar2Props<T>) {
         <SheetContent className="">
           <SheetHeader>
             <SheetTitle className="flex items-center justify-start gap-2">
-              {React.cloneElement(defaultLogo as React.ReactElement, {
-                size: "25",
-              })}
+              {React.isValidElement(defaultLogo)
+                ? React.cloneElement(
+                    defaultLogo as React.ReactElement<{ size?: string | number }>,
+                    {
+                      size: "25",
+                    }
+                  )
+                : defaultLogo}
               {/* <span>{domain.name}</span> */}
             </SheetTitle>
           </SheetHeader>
@@ -391,7 +396,10 @@ export function NavBar2<T extends MenuItem>(navBar2Props: NavBar2Props<T>) {
                               <div className="text-sm">
                                 {React.isValidElement(subMenuItem.icon)
                                   ? React.cloneElement(
-                                      subMenuItem.icon as React.ReactElement,
+                                      subMenuItem.icon as React.ReactElement<{
+                                        size?: number;
+                                        className?: string;
+                                      }>,
                                       {
                                         size: 17,
                                         className: "text-muted-foreground",

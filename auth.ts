@@ -5,11 +5,12 @@ import Google from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { db } from "./database";
+import { getDb } from "./database"; // 👈 Importa getDb em vez de db
 
 export const authOptions: AuthOptions = {
   session: { strategy: "jwt" },
-  adapter: DrizzleAdapter(db),
+  // 👇 1. Passa a instância do banco chamando getDb()
+  adapter: DrizzleAdapter(getDb()), 
   secret: process.env.NEXTAUTH_SECRET,
   pages: { signIn: "/login" },
   providers: [
@@ -39,9 +40,14 @@ export const authOptions: AuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials.password) return null;
+        
+        // 👇 2. Pega a instância do banco DENTRO da função, apenas quando o login for tentado
+        const db = getDb(); 
+        
         const user = await db.query.users.findFirst({
           where: (users, { eq }) => eq(users.email, String(credentials.email)),
         });
+        
         if (!user) return null;
         const valid = await bcrypt.compare(
           String(credentials.password),

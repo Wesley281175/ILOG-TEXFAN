@@ -116,7 +116,12 @@ const HeroSection1: React.FC<HeroSectionProps> = ({
                 index === 0 ? "max-sm:hidden" : ""
               } flex justify-center items-center gap-4 flex-col opacity-55`}
             >
-              {React.cloneElement(icon.icon as ReactElement, { size: 28 })}
+              {React.isValidElement(icon.icon)
+                ? React.cloneElement(
+                    icon.icon as ReactElement<{ size?: number }>,
+                    { size: 28 }
+                  )
+                : icon.icon}
               <span className="text-sm">{icon.name}</span>
             </div>
           );
