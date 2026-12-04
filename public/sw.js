@@ -1,5 +1,5 @@
-const CACHE_NAME = "ilog-texfan-shell-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/ilog-mark.svg"];
+const CACHE_NAME = "ilog-texfan-shell-v2";
+const SHELL = ["/", "/manifest.webmanifest", "/icons/ilog-mark.svg", "/driver/offline"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)));
@@ -7,13 +7,20 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
   const request = event.request;
-  event.respondWith(
-    fetch(request).catch(() => caches.match(request).then((cached) => cached || caches.match("/")))
-  );
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => url.pathname === "/driver" ? caches.match("/driver/offline") : caches.match(request).then((cached) => cached || caches.match("/"))));
+    return;
+  }
+  if (url.pathname.startsWith("/_next/static/") || SHELL.includes(url.pathname)) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+  }
 });
