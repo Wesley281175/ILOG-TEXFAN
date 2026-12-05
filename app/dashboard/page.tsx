@@ -225,6 +225,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const cards = rows.map(toCard);
   const totalRows = Number(rows[0]?.total_rows ?? 0);
   const truncated = !routesError && totalRows > rows.length;
+  const routeLoadFailed = Boolean(routesError && rows.length === 0);
   const filters: DashboardFilters = { driverId: validDriver, city: validCity, date: selectedDate };
 
   let mpsVariationData: { rows: MpsVariationRow[]; loadError: boolean } | null = null;
@@ -348,7 +349,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               Resultado truncado ({rows.length} de {totalRows} movimentos). Refine os filtros para ver os demais.
             </p>
           )}
-          {routesError ? (
+          {routeLoadFailed ? (
             <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
               Não foi possível consultar os roteiros autorizados. Nenhum dado foi alterado.
             </p>
