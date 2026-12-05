@@ -112,6 +112,72 @@ function toCard(row: KanbanRow): RouteCardData {
   };
 }
 
+async function readDemoRoutes(supabase: any, selectedDate: string): Promise<KanbanRow[]> {
+  type DemoRoute = { id: string; data_roteiro: string; janela: string | null; rota_macro: string | null; veiculo_id: string | null; motorista_id: string | null };
+  type DemoVehicle = { id: string; modelo: string | null; placa: string | null };
+  type DemoDriver = { id: string; nome: string | null; papel: string | null };
+  type DemoStop = { id: string; roteiro_id: string; entidade_id: string | null; ordem_parada: number; status: string | null };
+  type DemoEntity = { id: string; razao_social: string | null; cidade: string | null; rota_macro: string | null };
+  type DemoMovement = { id: string; stop_id: string; tipo: string | null; quantidade_pecas: number | null; of_id: string | null };
+  type DemoOrder = { id: string; numero_of: string | null; referencia_produto: string | null };
+  const { data: routes } = await supabase
+    .from("roteiros_diarios")
+    .select("id,data_roteiro,janela,rota_macro,veiculo_id,motorista_id")
+    .eq("data_roteiro", selectedDate)
+    .limit(50);
+  const typedRoutes = (routes ?? []) as DemoRoute[];
+  if (!typedRoutes.length) return [];
+
+  const routeIds = typedRoutes.map((route) => route.id);
+  const vehicleIds = typedRoutes.map((route) => route.veiculo_id).filter((id): id is string => Boolean(id));
+  const driverIds = typedRoutes.map((route) => route.motorista_id).filter((id): id is string => Boolean(id));
+  const [stopsResult, vehiclesResult, driversResult] = await Promise.all([
+    supabase.from("route_stops").select("id,roteiro_id,entidade_id,ordem_parada,status").in("roteiro_id", routeIds).order("ordem_parada").limit(200),
+    supabase.from("veiculos").select("id,modelo,placa").in("id", vehicleIds).limit(50),
+    supabase.from("perfis_usuarios").select("id,nome,papel").in("id", driverIds).limit(50),
+  ]);
+  const stops = (stopsResult.data ?? []) as DemoStop[];
+  if (!stops.length) return [];
+  const entityIds = [...new Set(stops.map((stop) => stop.entidade_id).filter((id): id is string => Boolean(id)))];
+  const [entitiesResult, movementsResult] = await Promise.all([
+    supabase.from("entidades_terceiras").select("id,razao_social,cidade,rota_macro").in("id", entityIds).limit(200),
+    supabase.from("movements").select("id,stop_id,tipo,quantidade_pecas,of_id").in("stop_id", stops.map((stop) => stop.id)).limit(300),
+  ]);
+  const movements = (movementsResult.data ?? []) as DemoMovement[];
+  const ofIds = [...new Set(movements.map((movement) => movement.of_id).filter((id): id is string => Boolean(id)))];
+  const { data: ofs } = ofIds.length ? await supabase.from("ordens_fabricacao").select("id,numero_of,referencia_produto").in("id", ofIds).limit(300) : { data: [] };
+  const routeById = new Map(typedRoutes.map((route) => [route.id, route]));
+  const vehicleById = new Map(((vehiclesResult.data ?? []) as DemoVehicle[]).map((vehicle) => [vehicle.id, vehicle]));
+  const driverById = new Map(((driversResult.data ?? []) as DemoDriver[]).map((driver) => [driver.id, driver]));
+  const entityById = new Map(((entitiesResult.data ?? []) as DemoEntity[]).map((entity) => [entity.id, entity]));
+  const ofById = new Map(((ofs ?? []) as DemoOrder[]).map((of) => [of.id, of]));
+  const movementsByStop = new Map<string, DemoMovement[]>();
+  for (const movement of movements) movementsByStop.set(movement.stop_id, [...(movementsByStop.get(movement.stop_id) ?? []), movement]);
+
+  return stops.flatMap((stop) => {
+    const route = routeById.get(stop.roteiro_id);
+    if (!route) return [];
+    const vehicle = route.veiculo_id ? vehicleById.get(route.veiculo_id) : undefined;
+    const driver = route.motorista_id ? driverById.get(route.motorista_id) : undefined;
+    const entity = stop.entidade_id ? entityById.get(stop.entidade_id) : undefined;
+    const movements = movementsByStop.get(stop.id) ?? [null];
+    return movements.map((movement) => {
+      const order = movement?.of_id ? ofById.get(movement.of_id) : null;
+      const movementType = movement?.tipo === "delivery" || movement?.tipo === "pickup" || movement?.tipo === "both" ? movement.tipo : null;
+      return {
+        roteiro_id: route.id, data_roteiro: route.data_roteiro, janela: route.janela ?? "não informado", rota_macro: route.rota_macro,
+        veiculo_modelo: vehicle?.modelo ?? null, placa: vehicle?.placa ?? null, motorista_id: driver?.id ?? null,
+        motorista_nome: driver?.nome ?? null, motorista_papel: driver?.papel ?? null, stop_id: stop.id,
+        ordem_parada: stop.ordem_parada, stop_status: stop.status ?? "planned", movement_id: movement?.id ?? null,
+        entidade_id: entity?.id ?? null, terceiro: entity?.razao_social ?? null, cidade: entity?.cidade ?? null,
+        rota_sugerida: entity?.rota_macro ?? null, movimento_tipo: movementType,
+        movimento_pecas: movement?.quantidade_pecas ?? null, numero_of: order?.numero_of ?? null,
+        referencia_produto: order?.referencia_produto ?? null, data_origin: "demo", total_rows: 0,
+      } satisfies KanbanRow;
+    });
+  });
+}
+
 async function readCatalog(supabase: any, profile: Parameters<typeof hasAnyScope>[0]) {
   const panels: CatalogPanelData[] = [];
   for (const spec of CATALOG_SPECS) {
@@ -155,7 +221,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     p_limit: 200,
     p_offset: 0,
   });
-  const rows = (routeData ?? []) as KanbanRow[];
+  const rows = ((routeData?.length ? routeData : await readDemoRoutes(supabase, selectedDate)) ?? []) as KanbanRow[];
   const cards = rows.map(toCard);
   const totalRows = Number(rows[0]?.total_rows ?? 0);
   const truncated = !routesError && totalRows > rows.length;
@@ -265,8 +331,6 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         </header>
 
         {mpsVariationData && <MpsVariationPanel {...mpsVariationData} />}
-        {pocRoiData && <PocRoiPanel {...pocRoiData} />}
-        <CatalogPanels panels={catalogPanels} />
 
         <section className="space-y-3" aria-labelledby="routes-heading">
           <div>
@@ -292,6 +356,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             <RouteBoard cards={cards} />
           )}
         </section>
+
+        <CatalogPanels panels={catalogPanels} />
+        {pocRoiData && <PocRoiPanel {...pocRoiData} />}
 
         {profile.papel === "gestor_admin" && (
           <section className="rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="integration-status-heading">

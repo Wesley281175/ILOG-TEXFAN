@@ -138,7 +138,7 @@ export default function Home() {
       <footer className="bg-[#123c35] px-5 py-10 text-[#d5efdc] lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div><p className="font-semibold text-white">ILOG | TEXFAN</p><p className="mt-1 text-sm text-[#a9d0b8]">Inteligência de logística integrada para a operação real.</p></div>
-          <div className="flex gap-5 text-sm"><Link href="/login" className="hover:text-white">Entrar</Link><Link href="/register" className="hover:text-white">Criar acesso</Link></div>
+          <div className="flex gap-5 text-sm"><Link href="/login" className="hover:text-white">Entrar</Link></div>
         </div>
       </footer>
     </main>
