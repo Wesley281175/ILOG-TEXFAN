@@ -59,7 +59,7 @@ type CatalogSpec = { id: string; title: string; description: string; view: strin
 const CATALOG_SPECS: CatalogSpec[] = [
   { id: "MPS-G1", title: "Programação por célula", description: "Gantt de OFs e células de produção.", view: "vw_mps_gantt", scope: "mps_full", columns: ["numero_of", "entidade", "inicio", "fim", "status"], scopes: ["mps_full", "gestao"] },
   { id: "MPS-T1", title: "Rastreabilidade OF × entidade", description: "Quantidade, prazo e status da OF.", view: "vw_mps_rastreabilidade", scope: "mps_t1", columns: ["numero_of", "entidade", "quantidade_pecas", "prazo_entrega", "status"], scopes: ["mps_t1", "mps_full", "gestao"] },
-  { id: "MPS-C", title: "Disponibilidade após o corte", description: "Programação e horas disponíveis.", view: "vw_mps_disponibilidade_pos_corte", scope: "mps_full", columns: ["effective_date", "turno", "servico", "effective_hours", "effective_pcs"], scopes: ["mps_full"] },
+  { id: "MPS-C", title: "Disponibilidade após o corte", description: "Programação e peças disponíveis após o corte.", view: "rpc_mps_disponibilidade_pos_corte", scope: "mps_full", columns: ["effective_date", "turno", "servico", "effective_pcs", "committed_pcs", "disponivel_pcs"], scopes: ["mps_full", "gestao"] },
   { id: "TMS-G1", title: "Densidade de coletas e entregas", description: "Pontos autorizados de parada por coordenada.", view: "vw_tms_densidade", scope: "tms_full", columns: ["cidade", "latitude", "longitude", "total_paradas", "movimento_tipo"], scopes: ["tms_full", "gestao"] },
   { id: "TMS-G2", title: "Ocupação de carga", description: "Capacidade cadastral versus carga alocada.", view: "vw_tms_ocupacao_carga", scope: "tms_full", columns: ["data_roteiro", "veiculo", "capacidade_pecas", "carga_pecas", "ocupacao_pct"], scopes: ["tms_full", "gestao"] },
   { id: "TMS-T1", title: "Roteiro diário e Kanban", description: "Roteiro agrupado por veículo e motorista; filtro de cidade é aplicado na RPC.", view: "vw_tms_roteiro_diario", scope: "tms_t1", columns: ["roteiro_id", "motorista_nome", "cidade", "terceiro", "stop_status"], scopes: ["tms_t1", "tms_full", "gestao"] },
@@ -182,7 +182,10 @@ async function readCatalog(supabase: any, profile: Parameters<typeof hasAnyScope
   const panels: CatalogPanelData[] = [];
   for (const spec of CATALOG_SPECS) {
     if (!hasAnyScope(profile, spec.scopes)) continue;
-    const { data, error } = await supabase.from(spec.view).select("*").limit(100);
+    const result = spec.view.startsWith("rpc_")
+      ? await supabase.rpc(spec.view)
+      : await supabase.from(spec.view).select("*").limit(100);
+    const { data, error } = result;
     panels.push({ id: spec.id, title: spec.title, description: spec.description, scope: spec.scope, columns: spec.columns, rows: (data ?? []) as Record<string, unknown>[], loadError: Boolean(error) });
   }
   return panels;
