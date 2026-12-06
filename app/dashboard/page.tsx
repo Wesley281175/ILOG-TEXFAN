@@ -8,6 +8,7 @@ import MpsVariationPanel, { type MpsVariationRow } from "@/app/dashboard/compone
 import PocRoiPanel, { type PocRoiPanelProps, type PocS1Row, type PocS2Row, type PocS3Row, type PocS4Row } from "@/app/dashboard/components/poc-roi-panel";
 import CatalogPanels, { type CatalogPanelData } from "@/app/dashboard/components/catalog-panels";
 import { RouteBoard, type RouteCardData } from "@/app/dashboard/components/route-board";
+import MrpFailuresTable from "@/app/dashboard/components/mrp-failures-table";
 import { SignOutButton } from "@/app/dashboard/components/sign-out-button";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +58,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 type CatalogSpec = { id: string; title: string; description: string; view: string; scope: string; columns: string[]; scopes: string[] };
 const CATALOG_SPECS: CatalogSpec[] = [
-  { id: "MPS-G1", title: "Programação por célula", description: "Gantt de OFs e células de produção.", view: "vw_mps_gantt", scope: "mps_full", columns: ["numero_of", "entidade", "inicio", "fim", "status"], scopes: ["mps_full", "gestao"] },
+  { id: "MPS-G1", title: "Programação por célula", description: "Gantt de OFs e células de produção.", view: "vw_mps_gantt", scope: "mps_full", columns: ["numero_of", "celula", "inicio", "fim", "status"], scopes: ["mps_full", "gestao"] },
   { id: "MPS-T1", title: "Rastreabilidade OF × entidade", description: "Quantidade, prazo e status da OF.", view: "vw_mps_rastreabilidade", scope: "mps_t1", columns: ["numero_of", "entidade", "quantidade_pecas", "prazo_entrega", "status"], scopes: ["mps_t1", "mps_full", "gestao"] },
   { id: "MPS-C", title: "Disponibilidade após o corte", description: "Programação e peças disponíveis após o corte.", view: "rpc_mps_disponibilidade_pos_corte", scope: "mps_full", columns: ["effective_date", "turno", "servico", "effective_pcs", "committed_pcs", "disponivel_pcs"], scopes: ["mps_full", "gestao"] },
   { id: "TMS-G1", title: "Densidade de coletas e entregas", description: "Pontos autorizados de parada por coordenada.", view: "vw_tms_densidade", scope: "tms_full", columns: ["cidade", "latitude", "longitude", "total_paradas", "movimento_tipo"], scopes: ["tms_full", "gestao"] },
@@ -66,10 +67,10 @@ const CATALOG_SPECS: CatalogSpec[] = [
   { id: "VMI-G1", title: "Matriz de capacidade", description: "Capacidade nominal, efetiva e OFs comprometidas.", view: "vw_vmi_matriz_capacidade", scope: "vmi_full", columns: ["entidade", "capacidade_nominal", "capacidade_efetiva", "ofs_comprometidas"], scopes: ["vmi_full", "gestao"] },
   { id: "VMI-G2", title: "Disponibilidade da rede", description: "Células por rota e dia, incluindo calendário factual.", view: "vw_vmi_heatmap_disponibilidade", scope: "vmi_full", columns: ["cidade", "effective_date", "disponibilidade", "capacidade_extra"], scopes: ["vmi_full", "gestao"] },
   { id: "VMI-T1", title: "Produção terceirizada", description: "Produção e parametrização sem expor CNPJ em escopos de leitura.", view: "vw_vmi_producao_terceirizada", scope: "vmi_t1", columns: ["entidade", "servico", "quantidade_pecas", "status", "tempo_medio_execucao"], scopes: ["vmi_t1", "vmi_full", "gestao"] },
-  { id: "VMI-M", title: "Estoque e movimentações", description: "Carga e descarga a partir dos movimentos autorizados.", view: "movements", scope: "vmi_full", columns: ["movement_type", "quantity_pieces", "status", "created_at"], scopes: ["vmi_full", "gestao"] },
+  { id: "VMI-M", title: "Estoque e movimentações", description: "Carga e descarga a partir dos movimentos demo autorizados.", view: "vw_vmi_movimentos", scope: "vmi_full", columns: ["entidade", "movement_type", "quantity_pieces", "status", "created_at"], scopes: ["vmi_full", "gestao"] },
   { id: "FMS-G1", title: "Custo por veículo", description: "Combustível, manutenção e folha rateada.", view: "vw_fms_custo_veiculo", scope: "fms", columns: ["competencia", "veiculo", "combustivel", "manutencao", "custo_total"], scopes: ["fms", "gestao"] },
   { id: "FMS-G2", title: "Produtividade quilométrica", description: "Km mensal e entregas realizadas.", view: "vw_fms_produtividade_km", scope: "fms", columns: ["mes", "km_real", "entregas", "km_por_entrega"], scopes: ["fms", "gestao"] },
-  { id: "FMS-T1", title: "Scorecard do motorista", description: "Aderência, consumo e ocorrências conforme escopo.", view: "vw_fms_scorecard", scope: "fms", columns: ["motorista_nome", "placa", "aderencia_pct", "consumo_medio", "ocorrencias"], scopes: ["fms", "gestao"] },
+  { id: "FMS-T1", title: "Scorecard do motorista", description: "Aderência, consumo e ocorrências conforme escopo.", view: "vw_fms_scorecard", scope: "fms", columns: ["motorista", "placa", "aderencia_pct", "consumo_medio_km_l", "ocorrencias"], scopes: ["fms", "gestao"] },
 ];
 
 function isValidDate(value: string | undefined): value is string {
@@ -336,7 +337,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
 
         {mpsVariationData && <MpsVariationPanel {...mpsVariationData} />}
 
-        <section className="space-y-3" aria-labelledby="routes-heading">
+        <MrpFailuresTable />
+
+        <section className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5" aria-labelledby="routes-heading">
           <div>
             <h2 id="routes-heading" className="text-xl font-bold">Roteiros do dia</h2>
             <p className="text-sm text-slate-600">Kanban somente leitura; filtros e limite são processados no banco.</p>
@@ -365,7 +368,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         {pocRoiData && <PocRoiPanel {...pocRoiData} />}
 
         {profile.papel === "gestor_admin" && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="integration-status-heading">
+          <section className="rounded-2xl border border-slate-300 bg-slate-100 p-5" aria-labelledby="integration-status-heading">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 id="integration-status-heading" className="text-lg font-bold">Integração SISPLAN</h2>

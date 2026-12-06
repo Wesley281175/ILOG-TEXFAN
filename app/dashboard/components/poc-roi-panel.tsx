@@ -195,8 +195,8 @@ export default function PocRoiPanel({
   ];
 
   return (
-    <section className="space-y-4" aria-labelledby="poc-roi-heading">
-      <header className="rounded-2xl border border-teal-200 bg-teal-50 p-5">
+    <section className="space-y-4 rounded-2xl border border-teal-200 bg-teal-50/60 p-5" aria-labelledby="poc-roi-heading">
+      <header className="rounded-2xl border border-teal-200 bg-teal-100/70 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-teal-800">Indicadores fixos da PoC</p>

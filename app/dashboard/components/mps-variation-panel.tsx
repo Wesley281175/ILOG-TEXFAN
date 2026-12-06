@@ -51,7 +51,7 @@ export default function MpsVariationPanel({ rows, loadError }: Props) {
   const data = chartRows(rows);
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="mps-variation-heading">
+    <section className="rounded-2xl border border-violet-200 bg-violet-50 p-5 shadow-sm" aria-labelledby="mps-variation-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-teal-800">MPS · gráfico prioritário</p>
